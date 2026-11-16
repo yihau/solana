@@ -1,0 +1,73 @@
+name: Publish Linux Tarball
+
+on:
+  # Invoked from release.yml
+  workflow_call:
+
+  workflow_dispatch:
+
+concurrency:
+  group: publish-linux-tarball-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  publish-tarball:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Runner info
+        shell: bash
+        run: |
+          cat /etc/os-release
+          nproc
+          free -h
+          df -h .
+
+      # same entrypoint as the buildkite "publish tarball (x86_64-unknown-linux-gnu)"
+      # step, but inside the CI image so the binaries link against its older glibc
+      # rather than the runner's.
+      # without CI_BRANCH it runs in dry-run mode: builds the tarball and only
+      # prints the upload commands instead of publishing.
+      - name: Publish tarball (dry run)
+        shell: bash
+        run: ci/docker-run-default-image.sh ci/publish-tarball.sh
+
+      # same command as the buildkite "publish installer" step, logging instead
+      # of writing to the release bucket.
+      - name: Publish installer (dry run)
+        shell: bash
+        run: ci/docker-run-default-image.sh cargo xtask publish-installer --dry-run
+
+      - name: Inspect outputs
+        if: always()
+        shell: bash
+        run: |
+          df -h .
+          du -sh target dev-bins/target 2>/dev/null || true
+          ls -lh solana-release-*.tar.bz2 solana-release-*.yml agave-install-init-* 2>/dev/null || true
+          for bin in solana-release/bin/*; do
+            [[ -f "$bin" ]] || continue
+            echo "--- $bin"
+            # highest glibc symbol version the binary needs
+            objdump -T "$bin" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -n 1 || true
+            ldd "$bin" || true
+          done
+          solana-release/bin/solana --version || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: solana-release-x86_64-unknown-linux-gnu
+          path: |
+            solana-release-x86_64-unknown-linux-gnu.tar.bz2
+            solana-release-x86_64-unknown-linux-gnu.yml
+            agave-install-init-x86_64-unknown-linux-gnu
+          if-no-files-found: error
+          retention-days: 7
