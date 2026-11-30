@@ -10,7 +10,7 @@ if [[ -z "${rust_stable}" || -z "${rust_nightly}" ]]; then
   exit 1
 fi
 
-export CI_DOCKER_ARG_BASE_IMAGE=ubuntu:22.04
+export CI_DOCKER_ARG_BASE_IMAGE=ubuntu:24.04
 export CI_DOCKER_ARG_RUST_VERSION="${rust_stable}"
 export CI_DOCKER_ARG_RUST_NIGHTLY_VERSION="${rust_nightly}"
 export CI_DOCKER_ARG_NEXTEST_VERSION=0.9.137
