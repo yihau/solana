@@ -34,11 +34,19 @@ jobs:
       # same entrypoint as the buildkite "publish tarball (x86_64-unknown-linux-gnu)"
       # step, but inside the CI image so the binaries link against its older glibc
       # rather than the runner's.
-      # without CI_BRANCH it runs in dry-run mode: builds the tarball and only
-      # prints the upload commands instead of publishing.
-      - name: Publish tarball (dry run)
+      # ci/env.sh sets CI_BRANCH / CI_TAG, which takes the script out of dry-run
+      # mode: it builds the tarball and then uploads it.
+      - name: Publish tarball
         shell: bash
-        run: ci/docker-run-default-image.sh ci/publish-tarball.sh
+        env:
+          # TODO: temporary. A branch that is not master or a release branch
+          # resolves to an empty channel and the script exits before building.
+          CHANNEL: gh-test
+          # ci/docker-run.sh does not forward CHANNEL by default
+          EXTRA_DOCKER_RUN_ARGS: --env CHANNEL
+        run: |
+          source ci/env.sh
+          ci/docker-run-default-image.sh ci/publish-tarball.sh
 
       # same command as the buildkite "publish installer" step, logging instead
       # of writing to the release bucket.
